@@ -37,19 +37,23 @@ impl TypeMap {
 
     /// Insert a value into the map with a specified key type.
     pub fn insert<K: Assoc<V>, V: 'static>(&mut self, val: V) -> bool {
-        self.data.insert(TypeId::of::<K>(), box val as Box<Any>)
+        let opt = self.data.insert(TypeId::of::<K>(), box val as Box<Any>);
+        match opt {
+            Some(_) => true,
+            None => false
+        }
     }
 
     /// Find a value in the map and get a reference to it.
     pub fn find<K: Assoc<V>, V: 'static>(&self) -> Option<&V> {
-        self.data.find(&TypeId::of::<K>()).map(|v| unsafe {
+        self.data.get(&TypeId::of::<K>()).map(|v| unsafe {
             v.downcast_ref_unchecked::<V>()
         })
     }
 
     /// Find a value in the map and get a mutable reference to it.
     pub fn find_mut<K: Assoc<V>, V: 'static>(&mut self) -> Option<&mut V> {
-        self.data.find_mut(&TypeId::of::<K>()).map(|v| unsafe {
+        self.data.get_mut(&TypeId::of::<K>()).map(|v| unsafe {
             v.downcast_mut_unchecked::<V>()
         })
     }
@@ -63,7 +67,11 @@ impl TypeMap {
     ///
     /// Returns `true` if a value was removed.
     pub fn remove<K: Assoc<V>, V: 'static>(&mut self) -> bool {
-        self.data.remove(&TypeId::of::<K>())
+        let opt = self.data.remove(&TypeId::of::<K>());
+        match opt {
+            Some(_) => true,
+            None => false
+        }
     }
 
     /// Get the given key's corresponding entry in the map for in-place manipulation.
@@ -175,6 +183,9 @@ mod test {
     #[test] fn test_pairing() {
         let mut map = TypeMap::new();
         map.insert::<Key, Value>(Value);
+        // I think this test is wrong as this assert will fail
+        // let inserted = map.insert::<Key, Value>(Value);
+        // assert!(!inserted)
         assert_eq!(*map.find::<Key, Value>().unwrap(), Value);
         assert!(map.contains::<Key, Value>());
     }
@@ -183,8 +194,11 @@ mod test {
         let mut map = TypeMap::new();
         map.insert::<Key, Value>(Value);
         assert!(map.contains::<Key, Value>());
-        map.remove::<Key, Value>();
+        let mut removed = map.remove::<Key, Value>();
+        assert!(removed);
         assert!(!map.contains::<Key, Value>());
+        removed = map.remove::<Key, Value>();
+        assert!(!removed);
     }
 
     #[test] fn test_entry() {
