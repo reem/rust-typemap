@@ -11,8 +11,7 @@ use std::marker::PhantomData;
 
 use Entry::{Occupied, Vacant};
 
-pub use internals::{CloneAny, DebugAny};
-use internals::Implements;
+pub use internals::{CloneAny, DebugAny, Implements};
 
 /// A map keyed by types.
 ///
@@ -137,6 +136,13 @@ impl<A: UnsafeAnyExt + ?Sized> TypeMap<A> {
         self.data.remove(&TypeId::of::<K>()).map(|v| unsafe {
             *v.downcast_unchecked::<K::Value>()
         })
+    }
+
+    /// Find a value in the map and get a reference to it if it exists, or
+    /// insert a default value first.
+    pub fn get_or_default<K: Key>(&mut self) -> &mut K::Value
+    where K::Value: Any + Implements<A> + Default {
+        self.entry::<K>().or_insert_with(Default::default)
     }
 
     /// Get the given key's corresponding entry in the map for in-place manipulation.
